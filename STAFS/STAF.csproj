@@ -49,6 +49,10 @@ Sample project and MCP server: https://github.com/sooraj171/STAF.Selenium.Tests
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="STAF.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
     <None Remove="test - Copy11.png" />
   </ItemGroup>
 

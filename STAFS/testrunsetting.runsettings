@@ -30,7 +30,10 @@
   <!-- Parameters used by tests at run time -->
   <TestRunParameters>
     <Parameter name="browser" value="chrome" />
+    <!-- driverPath: local driver folder, or Selenium Grid hub URL (http/https) for remote runs -->
     <Parameter name="driverPath" value="" />
+    <!-- remote: true = RemoteWebDriver against driverPath; false = local. Omit to auto-detect from an http(s) driverPath -->
+    <Parameter name="remote" value="" />
     <Parameter name="url" value="http://www.google.com" />
     <Parameter name="searchText" value="Sooraj Ramachandran" />
     <Parameter name="useemail" value="false" />

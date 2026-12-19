@@ -1,0 +1,18 @@
+# Changelog
+
+## Unreleased
+
+Bug-fix release. The public API stays backward compatible. One overload was added: `HtmlResult.TC_ResultCreation(driver, ..., strLinkFile, exception)`. Also added: `CommonAction.GetResultSummaryHtml()`.
+
+### Fixed
+
+- **Failed steps could pass the test.** `HtmlResult.TC_ResultCreation` (driver overload) now marks the step failed *before* it takes the screenshot. The screenshot is best-effort: if it cannot be taken (null driver, crashed browser), the row says "Screenshot unavailable" and the test still fails. `ReportResult`/`ReportResultAPI.ReportResultFail` also mark the test failed when no report file is active or writing the row throws.
+- **Accumulator broke on large runs.** `CommonAction.setCleanUpValues` no longer keeps the growing report HTML in the `resultbody`/`resultbodyfinal` process environment variables. Windows caps those at 32,767 characters, so `SetEnvironmentVariable` threw and the test's block was never appended. The file accumulator (`ResultBodyAccumulator.txt`) is now the only store. Blocks that cannot be written to it are kept in memory and still merged at assembly cleanup. The email summary is available from `CommonAction.GetResultSummaryHtml()`. Each test's block now embeds only its report table, with balanced `<div>`s, so tests no longer nest inside each other in `ResultTemplateFinal.html`.
+- **`exception` argument was ignored.** `ReportResult.ReportResultStatus` and `ReportResultAPI.ReportResultStatus` (and the Pass/Fail/Warn/Info helpers) now write the `exception` text into the step's HTML row instead of only the console.
+- **Report HTML injection and malformed markup.** Module names, descriptions, results, project and test names are HTML-encoded in `HtmlResult`, the merged summary and `TestReportGenerator` (including screenshot `src` attributes and CSS class tokens). Fixed `width=400nowrap`, `height=23width=200`, the missing `>` on the header `<td width=200` and `<table ...>`, the broken `Content-Type`/`Content-Language` meta tags, and the document being closed (`</body></html>`) before any rows were written. Reports declare and are written as UTF-8; they previously declared windows-1252.
+- **Result files collided under parallel runs.** Per-test result files are now named `{FullyQualifiedTestClassName}.{TestName}_{8-char id}.html` (unsafe characters replaced), so same-named methods in different classes and data-driven rows get separate files. Screenshot file names are sanitized the same way.
+- **Remote/grid mode never worked.** `TestBaseClass.TestInitialize` always passed `isRemote=false`. It now honors a new `remote` runsettings parameter. When `remote` is empty or absent, it uses remote mode if `driverPath` is an `http(s)://` hub URL.
+- **FileSystemWatcher leak.** `AppConfig.GetConfig()` built a new configuration with `reloadOnChange: true` on every call. It is now built once (`Lazy<T>`) with `reloadOnChange: false` and cached for the life of the process.
+- **ExcelDriver.** `CompareFiles` disposes both workbooks. Empty sheets no longer throw: `GetExcelRowCount`/`GetExcelColumnCount` return 0 when `LastRowUsed()`/`LastColumnUsed()` is null. Cell differences include the expected (file 1) and actual (file 2) values, and count mismatches include both counts.
+- **Stray entry point.** Removed the sample `public static void Main` from `TestReportGenerator`.
+- `setStartUpValues` no longer throws, and skips writing the report header, when the `project` runsettings parameter is missing. Legacy environment-variable mirroring in `TestRunState.BeginTest` no longer throws for data-row names that are not valid variable names.

@@ -158,10 +158,12 @@ namespace STAF.CF
             try
             {
                 string runDir = currTestName.TestRunDirectory ?? DirectoryUtils.BaseDirectory;
-                resultFile = Path.Combine(runDir, currTestName.TestName + ".html");
+                string fileStem = GetResultFileStem(currTestName);
+                resultFile = Path.Combine(runDir, fileStem + ".html");
                 TestRunState.BeginTest(currTestName, resultFile);
-                string StrProject = currTestName.Properties["project"] == null ? "TestSteps" : "TestSteps:" + currTestName.Properties["project"].ToString();
-                HtmlResult.TC_ResultStartTime(StrProject, currTestName.TestName, runDir);
+                string project = TestContextPropertyHelper.GetString(currTestName, "project", null);
+                string StrProject = string.IsNullOrEmpty(project) ? "TestSteps" : "TestSteps:" + project;
+                HtmlResult.TC_ResultStartTime(StrProject, fileStem, runDir);
             }
             catch (Exception)
             {
@@ -170,7 +172,65 @@ namespace STAF.CF
             return resultFile;
         }
 
+        /// <summary>
+        /// Builds a unique, file-system-safe name (without extension) for a test's result file:
+        /// "{FullyQualifiedTestClassName}.{TestName}_{suffix}". The class name keeps same-named methods in
+        /// different classes apart; the suffix keeps data-driven rows and parallel runs apart.
+        /// </summary>
+        internal static string GetResultFileStem(TestContext context)
+        {
+            string className = context.FullyQualifiedTestClassName;
+            string name = string.IsNullOrEmpty(className) ? context.TestName : className + "." + context.TestName;
+            return HtmlResult.ToSafeFileName(name, 120) + "_" + Guid.NewGuid().ToString("N")[..8];
+        }
+
         private static readonly object _resultLock = new object();
+
+        // Summary lines ("TestName: PASS/FAIL") for the optional result email. Kept in memory rather than in a
+        // process environment variable, which Windows caps at 32,767 characters.
+        private static readonly StringBuilder _resultSummary = new StringBuilder();
+
+        // Per-test HTML blocks that could not be appended to the accumulator file; AssemblyCleanup still includes them.
+        private static readonly StringBuilder _pendingResultBody = new StringBuilder();
+
+        /// <summary>HTML summary (one line per completed test) suitable for a result email body.</summary>
+        public static string GetResultSummaryHtml()
+        {
+            lock (_resultLock)
+            {
+                return "<html>" + Environment.NewLine + "<body>" + Environment.NewLine
+                    + "<p><font color=#000080 size=4>Automation Test Result Status :</font></p>" + Environment.NewLine
+                    + _resultSummary.ToString()
+                    + "</body>" + Environment.NewLine + "</html>" + Environment.NewLine;
+            }
+        }
+
+        internal static string GetPendingResultBody()
+        {
+            lock (_resultLock)
+            {
+                return _pendingResultBody.ToString();
+            }
+        }
+
+        internal static void ResetResultState()
+        {
+            lock (_resultLock)
+            {
+                _resultSummary.Clear();
+                _pendingResultBody.Clear();
+            }
+        }
+
+        /// <summary>Returns the report table from a per-test result file so it can be embedded in the combined report.</summary>
+        private static string ExtractReportTable(string contents)
+        {
+            int start = contents.IndexOf("<table", StringComparison.OrdinalIgnoreCase);
+            int end = contents.LastIndexOf("</table>", StringComparison.OrdinalIgnoreCase);
+            if (start < 0 || end < start)
+                return contents;
+            return contents.Substring(start, end - start + "</table>".Length);
+        }
 
         public static void setCleanUpValues(string currresultFile, TestContext currTestContext, string totTime)
         {
@@ -178,62 +238,40 @@ namespace STAF.CF
 
             HtmlResult.TC_EndTime(currresultFile);
             currTestContext.AddResultFile(currresultFile);
-            string contents = File.ReadAllText(currresultFile);
+            string contents = ExtractReportTable(File.ReadAllText(currresultFile));
+            string encodedName = System.Net.WebUtility.HtmlEncode(currTestName ?? string.Empty);
 
             lock (_resultLock)
             {
-                string strBody = Environment.GetEnvironmentVariable("resultbody") ?? "";
-                StringBuilder mailBody = new StringBuilder("");
-
-                if (string.IsNullOrEmpty(strBody))
-                {
-                    mailBody.AppendLine("<html>");
-                    mailBody.AppendLine("<body>");
-                    mailBody.AppendLine("<p><font color=#000080 size=4>Automation Test Result Status :</font></p>");
-                    Environment.SetEnvironmentVariable("resultbody", mailBody.ToString());
-                }
-                else
-                {
-                    mailBody.AppendLine(strBody);
-                }
+                bool failed = TestRunState.IsFailed();
 
                 StringBuilder resBody = new StringBuilder();
-                bool failed = TestRunState.IsFailed();
+                resBody.AppendLine("<div class=\"gs\">");
+                resBody.AppendLine("<div class=\"g\">");
+                resBody.AppendLine("<div class=\"g-h " + (failed ? "failed" : "passed") + "\">" + encodedName + "</div>");
+                resBody.AppendLine("<div class=\"g-c\">");
+                resBody.AppendLine("<div class=\"g\">");
+                resBody.AppendLine(contents + "</div></div></div></div>");
 
                 if (failed)
                 {
-                    resBody.AppendLine("<div class=\"gs\">");
-                    resBody.AppendLine("<div class=\"g\">");
-                    resBody.AppendLine("<div class=\"g-h failed\">" + currTestName + "</div>");
-                    resBody.AppendLine("<div class=\"g-c\">");
-                    resBody.AppendLine("<div class=\"g\">");
-                    resBody.AppendLine(contents + "</div></div>");
-                    mailBody.AppendLine(@"<p><font face=Verdana size=2>" + currTestName + ": <b><font face=Verdana size=2 color=#FF0000>FAIL</font></b></p>");
-                    Environment.SetEnvironmentVariable("resultbody", mailBody.ToString());
+                    _resultSummary.AppendLine(@"<p><font face=Verdana size=2>" + encodedName + ": <b><font face=Verdana size=2 color=#FF0000>FAIL</font></b></p>");
                     Environment.SetEnvironmentVariable("OverallFailFlag", "yes");
                 }
                 else
                 {
-                    resBody.AppendLine("<div class=\"gs\">");
-                    resBody.AppendLine("<div class=\"g\">");
-                    resBody.AppendLine("<div class=\"g-h passed\">" + currTestName + "</div>");
-                    resBody.AppendLine("<div class=\"g-c\">");
-                    resBody.AppendLine("<div class=\"g\">");
-                    resBody.AppendLine(contents + "</div></div>");
-                    mailBody.AppendLine(@"<p><font face=Verdana size=2>" + currTestName + ": <b><font face=Verdana size=2 color=#008000>PASS</font></b></p>");
-                    Environment.SetEnvironmentVariable("resultbody", mailBody.ToString());
+                    _resultSummary.AppendLine(@"<p><font face=Verdana size=2>" + encodedName + ": <b><font face=Verdana size=2 color=#008000>PASS</font></b></p>");
                 }
-
-                Environment.SetEnvironmentVariable("resultbodyfinal", (Environment.GetEnvironmentVariable("resultbodyfinal") ?? "") + resBody.ToString());
 
                 string accumulatorPath = Environment.GetEnvironmentVariable("resultAccumulatorPath")
                     ?? Path.Combine(DirectoryUtils.BaseDirectory, "ResultBodyAccumulator.txt");
                 try
                 {
-                    File.AppendAllText(accumulatorPath, resBody.ToString(), Encoding.UTF8);
+                    File.AppendAllText(accumulatorPath, resBody.ToString(), new UTF8Encoding(false));
                 }
                 catch (Exception ex)
                 {
+                    _pendingResultBody.Append(resBody);
                     Console.WriteLine("setCleanUpValues: Could not append to accumulator: " + ex.Message);
                 }
             }

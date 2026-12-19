@@ -8,11 +8,18 @@ namespace SATF
 {
     public static class AppConfig
     {
+        // Built once per process. reloadOnChange is off so repeated callers (DbHelper, SendEmail) do not each
+        // leak a FileSystemWatcher.
+        private static readonly Lazy<IConfigurationRoot> CachedConfig = new Lazy<IConfigurationRoot>(BuildConfig);
+
         /// <summary>
         /// Loads appsettings.json from the first location that contains the file:
         /// AppContext.BaseDirectory, the executing assembly directory, then current working directory.
+        /// The configuration is read once and cached for the lifetime of the process; returns null when no file is found.
         /// </summary>
-        public static IConfigurationRoot GetConfig()
+        public static IConfigurationRoot GetConfig() => CachedConfig.Value;
+
+        private static IConfigurationRoot BuildConfig()
         {
             foreach (string basePath in GetSearchBasePaths())
             {
@@ -25,7 +32,7 @@ namespace SATF
 
                 var builder = new ConfigurationBuilder()
                     .SetBasePath(basePath)
-                    .AddJsonFile("appsettings.json", optional: true, reloadOnChange: true);
+                    .AddJsonFile("appsettings.json", optional: true, reloadOnChange: false);
 
                 return builder.Build();
             }

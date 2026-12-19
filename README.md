@@ -249,7 +249,7 @@ element.ReportElementIsEnabled(driver, TestContext, testName, "Element is enable
 
 ### Assembly summary
 
-After the run, assembly cleanup merges per-test HTML into `ResultTemplate.html` and writes `ResultTemplateFinal.html`. Those files land under `TestContext.TestRunDirectory` when the test host provides it (typically `TestResults`); otherwise they fall back to the test assembly directory.
+Each test writes its own result file named `{FullyQualifiedTestClassName}.{TestName}_{8-char id}.html`, so same-named methods in different classes and data-driven rows never share a file. After the run, assembly cleanup merges per-test HTML into `ResultTemplate.html` and writes `ResultTemplateFinal.html`. Those files land under `TestContext.TestRunDirectory` when the test host provides it (typically `TestResults`); otherwise they fall back to the test assembly directory.
 
 ### Custom HTML
 
@@ -271,6 +271,7 @@ Give each process a unique `filePath` when reports can be generated at the same 
 |-----------|---------|
 | `browser` | `chrome` or `edge` |
 | `driverPath` | Local driver folder, or remote hub URL when using a grid |
+| `remote` | `true` to run against the hub in `driverPath` with `RemoteWebDriver`, `false` to force local. Leave empty to auto-detect from an `http(s)://` `driverPath` |
 | `url` | Application under test |
 | `headless` | `true` for CI agents |
 | `killOrphanChromedrivers` | Default `false`. Set `true` only on an isolated agent if you still need assembly-level cleanup of every `chromedriver` process |
