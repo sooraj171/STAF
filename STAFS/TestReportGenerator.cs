@@ -8,6 +8,21 @@ namespace STAF
 {
     public class TestReportGenerator
     {
+        private static readonly Encoding Utf8NoBom = new UTF8Encoding(false);
+
+        // All caller-supplied text is HTML-encoded so names like "a < b" or "<script>" cannot break the report.
+        private static string E(string value) => System.Net.WebUtility.HtmlEncode(value ?? string.Empty);
+
+        // Result/type values are used as CSS class names; keep them to a single safe token.
+        private static string Css(string value)
+        {
+            var sb = new StringBuilder();
+            foreach (char c in (value ?? string.Empty).ToLowerInvariant())
+                if (char.IsLetterOrDigit(c) || c == '-' || c == '_')
+                    sb.Append(c);
+            return sb.ToString();
+        }
+
         /// <summary>
         /// Writes the HTML report (and sidecar .css / .js) to the given path. Safe for parallel runs when each caller uses a unique <paramref name="filePath"/>.
         /// </summary>
@@ -28,7 +43,7 @@ namespace STAF
                 GenerateCssFile(cssFilePath);
                 GenerateJsFile(jsFilePath);
 
-                using (StreamWriter sw = new StreamWriter(filePath))
+                using (StreamWriter sw = new StreamWriter(filePath, false, Utf8NoBom))
                 {
                     sw.Write(GenerateHtmlReport(results, cssFilePath, jsFilePath));
                 }
@@ -43,7 +58,7 @@ namespace STAF
         {
             try
             {
-                using (StreamWriter sw = new StreamWriter(filePath))
+                using (StreamWriter sw = new StreamWriter(filePath, false, Utf8NoBom))
                 {
                     sw.WriteLine(".log { color:#373A3D ; font-size: 13pt;}");
                     sw.WriteLine(".log .s { clear:both; }");
@@ -117,7 +132,7 @@ namespace STAF
         {
             try
             {
-                using (StreamWriter sw = new StreamWriter(filePath))
+                using (StreamWriter sw = new StreamWriter(filePath, false, Utf8NoBom))
                 {
                     sw.WriteLine("$(document).ready(function () {");
                     sw.WriteLine("    $('.g-h').click(function () {");
@@ -170,11 +185,11 @@ namespace STAF
             html.AppendLine("    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1.0\">");
             html.AppendLine("    <title>Test Report</title>");
             // Link CSS and JS files
-            html.AppendLine($"    <link rel=\"stylesheet\" href=\"{Path.GetFileName(cssFilePath)}\">");
+            html.AppendLine($"    <link rel=\"stylesheet\" href=\"{E(Path.GetFileName(cssFilePath))}\">");
             html.AppendLine("    <link rel=\"stylesheet\" href=\"//code.jquery.com/ui/1.13.2/themes/base/jquery-ui.css\">");
             html.AppendLine("    <script src=\"https://code.jquery.com/jquery-3.6.0.js\"></script>");
             html.AppendLine("    <script src=\"https://code.jquery.com/ui/1.13.2/jquery-ui.js\"></script>");
-            html.AppendLine($"    <script src=\"{Path.GetFileName(jsFilePath)}\"></script>");
+            html.AppendLine($"    <script src=\"{E(Path.GetFileName(jsFilePath))}\"></script>");
             html.AppendLine("</head>");
             html.AppendLine("<body>");
             html.AppendLine("<div class=\"log\">");
@@ -186,25 +201,25 @@ namespace STAF
             // Summary
             html.AppendLine("    <div class=\"s\">");
             html.AppendLine($"        <a href=\"#\" id=\"expand-all\">Expand All</a> <a href=\"#\" id=\"collapse-all\">Collapse All</a>");
-            html.AppendLine($"        <span class=\"test-name\">Test Name: {results.TestName}</span>");
-            html.AppendLine($"        <span class=\"result-overall\">Result: {results.Result}</span>");
-            html.AppendLine($"        <span class=\"total-time\">Total Time: {results.TotalTime}</span>");
+            html.AppendLine($"        <span class=\"test-name\">Test Name: {E(results.TestName)}</span>");
+            html.AppendLine($"        <span class=\"result-overall\">Result: {E(results.Result)}</span>");
+            html.AppendLine($"        <span class=\"total-time\">Total Time: {E(results.TotalTime)}</span>");
             if (results.Filters != null && results.Filters.Length > 0)
             {
-                html.AppendLine($"    <span class=\"filter\"> Filters : {string.Join(", ", results.Filters)} </span>");
+                html.AppendLine($"    <span class=\"filter\"> Filters : {E(string.Join(", ", results.Filters))} </span>");
             }
             html.AppendLine("    </div>");
 
             // Groups
             html.AppendLine("    <div class=\"gs\">Groups</div>");
-            foreach (TestGroup group in results.Groups)
+            foreach (TestGroup group in results.Groups ?? Array.Empty<TestGroup>())
             {
                 html.AppendLine("    <div class=\"g\">");
-                html.AppendLine($"        <div class=\"g-h {group.Result.ToLower()} \">");
+                html.AppendLine($"        <div class=\"g-h {Css(group.Result)} \">");
                 html.AppendLine($"            <span class=\"ui-icon ui-icon-triangle-1-e\"></span>");
-                html.AppendLine($"            <span class=\"right\">{group.EndTime}</span>");
-                html.AppendLine($"             <span class=\"status\">{group.Result}</span>");
-                html.AppendLine($"            <span>{group.Name} ({group.StartTime})</span>");
+                html.AppendLine($"            <span class=\"right\">{E(group.EndTime)}</span>");
+                html.AppendLine($"             <span class=\"status\">{E(group.Result)}</span>");
+                html.AppendLine($"            <span>{E(group.Name)} ({E(group.StartTime)})</span>");
                 html.AppendLine("        </div>");
                 html.AppendLine("        <div class=\"g-c\" style=\"display:none;\">");
                 if (group.Items != null)
@@ -212,19 +227,19 @@ namespace STAF
                     foreach (TestItem item in group.Items)
                     {
                         html.AppendLine("            <div class=\"p-g\">");
-                        html.AppendLine($"                <div class=\"p-g-n\">{item.Name}</div>");
+                        html.AppendLine($"                <div class=\"p-g-n\">{E(item.Name)}</div>");
                         html.AppendLine("                <table>");
                         html.AppendLine("                    <tr>");
                         html.AppendLine("                        <td>Start Time</td>");
-                        html.AppendLine($"                        <td>{item.StartTime}</td>");
+                        html.AppendLine($"                        <td>{E(item.StartTime)}</td>");
                         html.AppendLine("                    </tr>");
                         html.AppendLine("                    <tr>");
                         html.AppendLine("                        <td>End Time</td>");
-                        html.AppendLine($"                        <td>{item.EndTime}</td>");
+                        html.AppendLine($"                        <td>{E(item.EndTime)}</td>");
                         html.AppendLine("                    </tr>");
                         html.AppendLine("                    <tr>");
                         html.AppendLine("                        <td>Result</td>");
-                        html.AppendLine($"                        <td class=\"{item.Result.ToLower()}\">{item.Result}</td>");
+                        html.AppendLine($"                        <td class=\"{Css(item.Result)}\">{E(item.Result)}</td>");
                         html.AppendLine("                    </tr>");
                         if (item.Messages != null)
                         {
@@ -232,7 +247,7 @@ namespace STAF
                             {
                                 html.AppendLine("                    <tr>");
                                 html.AppendLine("                        <td>Message</td>");
-                                html.AppendLine($"                        <td><div class=\"m {message.Type.ToLower()}\"><span class=\"marker marker-1-e\"></span>{message.Text}</div></td>");
+                                html.AppendLine($"                        <td><div class=\"m {Css(message.Type)}\"><span class=\"marker marker-1-e\"></span>{E(message.Text)}</div></td>");
                                 html.AppendLine("                    </tr>");
                             }
                         }
@@ -242,7 +257,7 @@ namespace STAF
                             {
                                 html.AppendLine("                    <tr>");
                                 html.AppendLine("                        <td>ScreenShot</td>");
-                                html.AppendLine($"                        <td><img class=\"screenshot\" src=\"{screenshot}\" alt=\"Screenshot\" /></td>");
+                                html.AppendLine($"                        <td><img class=\"screenshot\" src=\"{E(screenshot)}\" alt=\"Screenshot\" /></td>");
                                 html.AppendLine("                    </tr>");
                             }
                         }
@@ -257,87 +272,6 @@ namespace STAF
             html.AppendLine("</body>");
             html.AppendLine("</html>");
             return html.ToString();
-        }
-
-        // Example usage
-        public static void Main(string[] args)
-        {
-            // Create sample data
-            TestResultData results = new TestResultData
-            {
-                TestName = "MyTest",
-                Result = "Passed",
-                TotalTime = "00:00:01",
-                Filters = new string[] { "Filter1", "Filter2" },
-                Groups = new TestGroup[]
-                {
-                new TestGroup
-                {
-                    Name = "Group1",
-                    StartTime = "2024-07-24 10:00:00",
-                    EndTime = "2024-07-24 10:00:01",
-                    Result = "Passed",
-                    Items = new TestItem[]
-                    {
-                        new TestItem
-                        {
-                            Name = "Item1",
-                            StartTime = "2024-07-24 10:00:00",
-                            EndTime = "2024-07-24 10:00:00",
-                            Result = "Passed",
-                            Messages = new TestMessage[]
-                            {
-                                new TestMessage { Text = "Message 1", Type = "Info" },
-                                new TestMessage { Text = "Message 2", Type = "Debug" }
-                            },
-                            ScreenShots = new string[] { "screenshot1.png", "screenshot2.png" }
-                        },
-                        new TestItem
-                        {
-                            Name = "Item2",
-                            StartTime = "2024-07-24 10:00:00",
-                            EndTime = "2024-07-24 10:00:01",
-                            Result = "Failed",
-                            Messages = new TestMessage[]
-                            {
-                                new TestMessage { Text = "Error Message", Type = "Fail" },
-                                 new TestMessage { Text = "Warning Message", Type = "Warn" }
-                            },
-                            ScreenShots = new string[] { "screenshot3.png" }
-                        }
-                    }
-                },
-                new TestGroup
-                {
-                    Name = "Group2",
-                    StartTime = "2024-07-24 10:00:01",
-                    EndTime = "2024-07-24 10:00:01",
-                    Result = "Passed",
-                     Items = new TestItem[]
-                    {
-                        new TestItem
-                        {
-                            Name = "Item3",
-                            StartTime = "2024-07-24 10:00:00",
-                            EndTime = "2024-07-24 10:00:00",
-                            Result = "Passed",
-                            Messages = new TestMessage[]
-                            {
-                                new TestMessage { Text = "Message 1", Type = "Info" },
-                                new TestMessage { Text = "Message 2", Type = "Debug" }
-                            },
-                            ScreenShots = new string[] { "screenshot1.png", "screenshot2.png" }
-                        },
-                    }
-                }
-                }
-            };
-
-            string reportFilePath = Path.Combine(
-                Directory.GetCurrentDirectory(),
-                $"test_report_{DateTime.UtcNow:yyyyMMddHHmmssfff}_{Guid.NewGuid():N}.html");
-            WriteHtmlReportFiles(reportFilePath, results);
-            Console.WriteLine($"Report generated successfully at {reportFilePath}");
         }
     }
 

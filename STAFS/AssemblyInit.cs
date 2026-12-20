@@ -52,7 +52,7 @@ namespace STAF.CF
                 Environment.SetEnvironmentVariable("resultAccumulatorPath", accumulatorPath);
 
                 Environment.SetEnvironmentVariable("OverallFailFlag", "No");
-                Environment.SetEnvironmentVariable("resultbodyfinal", "");
+                CommonAction.ResetResultState();
                 SentEmail = TestContextPropertyHelper.GetString(tc, "useemail", "").ToLowerInvariant();
             }
             catch (Exception ex)
@@ -72,9 +72,8 @@ namespace STAF.CF
                 string overallResult = resultFilePath ?? Path.Combine(DirectoryUtils.BaseDirectory, "ResultTemplate.html");
                 string accumulatorPath = Environment.GetEnvironmentVariable("resultAccumulatorPath")
                     ?? Path.Combine(DirectoryUtils.BaseDirectory, "ResultBodyAccumulator.txt");
-                string resultBodyFinal = File.Exists(accumulatorPath)
-                    ? File.ReadAllText(accumulatorPath)
-                    : (Environment.GetEnvironmentVariable("resultbodyfinal") ?? "");
+                string resultBodyFinal = (File.Exists(accumulatorPath) ? File.ReadAllText(accumulatorPath) : "")
+                    + CommonAction.GetPendingResultBody();
 
                 using (var writer = new StreamWriter(File.Open(overallResult, FileMode.Append, FileAccess.Write, FileShare.Read)))
                 {
@@ -88,7 +87,7 @@ namespace STAF.CF
                 //    {
                 //        MailFrom= _testContext.Properties["mailfrom"] == null ? "" : _testContext.Properties["mailfrom"].ToString().ToLower();
                 //        MailTo = _testContext.Properties["mailto"] == null ? "" : _testContext.Properties["mailto"].ToString().ToLower();
-                //        CommonAction.SendEmail(MailFrom, MailTo, "Automation Test Result", Environment.GetEnvironmentVariable("resultbody"), Directory.GetParent(resTestDir) + @"\ResultTemplateFinal.html",_testContext);
+                //        CommonAction.SendEmail(MailFrom, MailTo, "Automation Test Result", CommonAction.GetResultSummaryHtml(), Directory.GetParent(resTestDir) + @"\ResultTemplateFinal.html",_testContext);
                 //    }
                 //    catch { Console.WriteLine("Error in sending email."); }
                 //}

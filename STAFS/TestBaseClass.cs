@@ -33,8 +33,23 @@ namespace STAF.CF
             string brwType = TestContextPropertyHelper.GetString(TestContext, "browser", "chrome");
             string driverPath = TestContextPropertyHelper.GetString(TestContext, "driverPath", "");
             bool headless = TestContextPropertyHelper.GetBool(TestContext, "headless", false);
+            bool isRemote = ResolveIsRemote(TestContext, driverPath);
 
-            driver = GetBrowserDriverObject(brwType, driverPath, false, headless);
+            driver = GetBrowserDriverObject(brwType, driverPath, isRemote, headless);
+        }
+
+        /// <summary>
+        /// Remote (Selenium Grid) mode is on when the runsettings parameter "remote" is true, or, when that
+        /// parameter is absent, when "driverPath" is an http(s) hub URL. "remote=false" forces local mode.
+        /// </summary>
+        internal static bool ResolveIsRemote(TestContext context, string driverPath)
+        {
+            string remote = TestContextPropertyHelper.GetString(context, "remote", null);
+            if (!string.IsNullOrWhiteSpace(remote))
+                return TestContextPropertyHelper.GetBool(context, "remote", false);
+
+            return Uri.TryCreate(driverPath?.Trim(), UriKind.Absolute, out Uri uri)
+                && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
         }
 
 

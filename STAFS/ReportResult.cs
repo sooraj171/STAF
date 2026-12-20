@@ -9,12 +9,13 @@ namespace STAF.CF
         public static void ReportResultStatus(IWebDriver driver, TestContext context, string moduleName, string description, string result, string exception = "")
         {
             string resultHtmlPath = TestRunState.GetResultHtmlPath(context);
+            MarkFailedIfFail(result);
 
             try
             {
                 if (!string.IsNullOrEmpty(resultHtmlPath))
                 {
-                    HtmlResult.TC_ResultCreation(driver, resultHtmlPath, moduleName, description, result, "");
+                    HtmlResult.TC_ResultCreation(driver, resultHtmlPath, moduleName, description, result, "", exception);
                 }
             }
             catch (Exception ex)
@@ -23,6 +24,13 @@ namespace STAF.CF
             }
 
             Console.WriteLine($"{moduleName} {description} {result} {exception}");
+        }
+
+        // A FAIL must fail the test even when no report file is active or writing the row throws.
+        internal static void MarkFailedIfFail(string result)
+        {
+            if (string.Equals(result, "fail", StringComparison.OrdinalIgnoreCase))
+                TestRunState.SetFailed();
         }
 
         public static void ReportResultPass(IWebDriver driver, TestContext context, string moduleName, string description, string exception = "")
@@ -42,12 +50,13 @@ namespace STAF.CF
         public static void ReportResultStatus(TestContext context, string moduleName, string description, string result, string exception = "")
         {
             string resultHtmlPath = TestRunState.GetResultHtmlPath(context);
+            ReportResult.MarkFailedIfFail(result);
 
             try
             {
                 if (!string.IsNullOrEmpty(resultHtmlPath))
                 {
-                    HtmlResult.TC_ResultCreation(resultHtmlPath, moduleName, description, result, "");
+                    HtmlResult.WriteResultRow(null, false, resultHtmlPath, moduleName, description, result, "", exception);
                 }
             }
             catch (Exception ex)

@@ -20,9 +20,17 @@ namespace STAF.CF
             ResultHtmlPath.Value = resultHtmlPath;
             Failed.Value = false;
 
-            Environment.SetEnvironmentVariable("currTestName", context.TestName);
-            Environment.SetEnvironmentVariable(context.TestName, resultHtmlPath);
             Environment.SetEnvironmentVariable("failFlag", "no");
+            try
+            {
+                Environment.SetEnvironmentVariable("currTestName", context.TestName);
+                // Legacy mirror only; data-row names (e.g. containing '=') are not valid variable names.
+                Environment.SetEnvironmentVariable(context.TestName, resultHtmlPath);
+            }
+            catch (ArgumentException)
+            {
+                // ignored: AsyncLocal state above is authoritative
+            }
         }
 
         public static void Clear()
