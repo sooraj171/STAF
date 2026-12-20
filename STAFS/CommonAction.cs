@@ -236,9 +236,17 @@ namespace STAF.CF
         {
             string currTestName = currTestContext.TestName;
 
-            HtmlResult.TC_EndTime(currresultFile);
-            currTestContext.AddResultFile(currresultFile);
-            string contents = ExtractReportTable(File.ReadAllText(currresultFile));
+            string contents = "";
+            if (!string.IsNullOrEmpty(currresultFile) && File.Exists(currresultFile))
+            {
+                HtmlResult.TC_EndTime(currresultFile);
+                currTestContext.AddResultFile(currresultFile);
+                contents = ExtractReportTable(File.ReadAllText(currresultFile));
+            }
+            else
+            {
+                Console.WriteLine("setCleanUpValues: result file missing: " + currresultFile);
+            }
             string encodedName = System.Net.WebUtility.HtmlEncode(currTestName ?? string.Empty);
 
             lock (_resultLock)

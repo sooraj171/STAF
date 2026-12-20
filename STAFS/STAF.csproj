@@ -13,20 +13,16 @@
     <PackageRequireLicenseAcceptance>false</PackageRequireLicenseAcceptance>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageTags>Selenium, Framework, API, UI Tests, API Tests, Excel</PackageTags>
-    <PackageReleaseNotes>STAF.UI.API 4.4.6 targets .NET 10. Projects consuming this package must use .NET 10 or above. The public API is unchanged.
+    <PackageReleaseNotes>STAF.UI.API 4.4.7 is a bug-fix release for .NET 10. Existing APIs stay compatible.
 
-Dependency updates (previous → current):
-- Selenium.WebDriver and Selenium.Support 4.52.0 → 4.55.0
-- MSTest.TestFramework 4.5.2 → 4.5.3
-- Microsoft.Data.SqlClient 7.1.1 → 8.0.0
-- Microsoft.Extensions.Configuration.Json 10.0.14 → 11.0.1
-- System.Security.Cryptography.Pkcs 10.0.14 → 11.0.1
-- Microsoft.Bcl.Cryptography is now a direct reference at 11.0.1, replacing the vulnerable 10.0.15 build pulled in by Microsoft.Data.SqlClient (GHSA-jhxf-6qff-p2jg)
-- ClosedXML 0.105.1 and Deque.AxeCore.Selenium 4.14.0 remain current
-
-Microsoft.Data.SqlClient 8.0.0 requires .NET 10 and changes some connection defaults, including MultiSubnetFailover and Connect Timeout accounting. Review the SqlClient 8.0 release notes if you use DbHelper.
-
-Test projects that pin MSTest.TestFramework or MSTest.TestAdapter must move both to 4.5.3 or later. An older pin fails restore with NU1605.
+- Failed steps always fail the test, even if a screenshot cannot be taken.
+- Exception text is written into the HTML report.
+- Reports HTML-encode user text and are UTF-8.
+- Large runs keep a complete summary without environment-variable size limits.
+- Per-test result files use a unique class, test, and id name.
+- Remote/grid runs honor the remote runsettings flag or an http(s) driverPath.
+- AppConfig caches appsettings.json after the first successful load.
+- Excel compare disposes workbooks, handles empty sheets, and reports expected vs actual values.
 
 UI and API test framework for Selenium.
 Supports Chrome, Edge, and remote drivers.
@@ -36,9 +32,9 @@ Sample project and MCP server: https://github.com/sooraj171/STAF.Selenium.Tests
     <RepositoryUrl>https://github.com/sooraj171/STAF.Selenium.Tests</RepositoryUrl>
     <PackageIcon>staf.png</PackageIcon>
     <PackageIconUrl />
-    <Version>4.4.6</Version>
-    <AssemblyVersion>4.4.6.0</AssemblyVersion>
-    <FileVersion>4.4.6.0</FileVersion>
+    <Version>4.4.7</Version>
+    <AssemblyVersion>4.4.7.0</AssemblyVersion>
+    <FileVersion>4.4.7.0</FileVersion>
     <RepositoryType />
     <GeneratePackageOnBuild>True</GeneratePackageOnBuild>
     <PackageReadmeFile>README.md</PackageReadmeFile>

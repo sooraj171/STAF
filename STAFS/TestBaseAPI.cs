@@ -41,7 +41,14 @@ namespace STAF.CF
             stopwatch.Stop();
             string totTime = stopwatch.Elapsed.ToString(@"mm\:ss") + " Min:Sec";
 
-            CommonAction.setCleanUpValues(currResultFile, TestContext, totTime);
+            try
+            {
+                CommonAction.setCleanUpValues(currResultFile, TestContext, totTime);
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error during cleanup: {ex.Message}");
+            }
 
             bool failed = TestRunState.IsFailed();
             TestRunState.Clear();

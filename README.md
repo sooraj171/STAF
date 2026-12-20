@@ -2,13 +2,13 @@
 
 **Simple Test Automation Framework** for C# — Selenium UI tests, API tests, HTML reporting, Excel checks, SQL Server helpers, and accessibility scans in one NuGet package.
 
-[![NuGet 4.4.6](https://img.shields.io/badge/NuGet-4.4.6-blue?style=flat-square&logo=nuget)](https://www.nuget.org/packages/STAF.UI.API)
+[![NuGet 4.4.7](https://img.shields.io/badge/NuGet-4.4.7-blue?style=flat-square&logo=nuget)](https://www.nuget.org/packages/STAF.UI.API)
 [![.NET 10](https://img.shields.io/badge/.NET-10-512BD4?style=flat-square&logo=dotnet)](https://dotnet.microsoft.com/)
 [![MSTest 4.5.3](https://img.shields.io/badge/MSTest-4.5.3-5C2D91?style=flat-square)](https://www.nuget.org/packages/MSTest.TestFramework)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=flat-square)](https://opensource.org/licenses/MIT)
 
 **Package:** [STAF.UI.API](https://www.nuget.org/packages/STAF.UI.API)  
-**Current version:** 4.4.6  
+**Current version:** 4.4.7  
 **Target:** .NET 10 or later  
 **Test framework:** MSTest
 
@@ -24,7 +24,7 @@ Need a working solution, runsettings, and optional MCP / AI tooling? Start from 
 
 ## Contents
 
-1. [What's new in 4.4.6](#whats-new-in-446)
+1. [What's new in 4.4.7](#whats-new-in-447)
 2. [Quick start](#quick-start)
 3. [What you can test](#what-you-can-test)
 4. [Project layout and namespaces](#project-layout-and-namespaces)
@@ -41,7 +41,20 @@ Need a working solution, runsettings, and optional MCP / AI tooling? Start from 
 
 ---
 
-## What's new in 4.4.6
+## What's new in 4.4.7
+
+Bug-fix release. Existing APIs stay compatible. Added: `HtmlResult.TC_ResultCreation(..., exception)` and `CommonAction.GetResultSummaryHtml()`.
+
+- Failed steps always fail the test, even if a screenshot cannot be taken.
+- Exception text is written into the HTML report.
+- Reports HTML-encode user text and are UTF-8.
+- Large runs keep a complete summary. Use `CommonAction.GetResultSummaryHtml()` for the email body.
+- Per-test result files are named `{FullyQualifiedTestClassName}.{TestName}_{8-char id}.html`.
+- Remote/grid runs honor `remote` or an `http(s)://` `driverPath`.
+- `AppConfig.GetConfig()` caches `appsettings.json` after the first successful load.
+- Excel compare disposes workbooks, handles empty sheets, and reports expected vs actual values.
+
+### 4.4.6
 
 This release refreshes dependencies. The public API is unchanged: `TestBaseClass`, `TestBaseAPI`, `PageBaseClass`, `BrowserDriver`, `ReportResult`, `ExcelDriver`, `DbHelper`, and `AxeAccessibility`.
 
@@ -235,7 +248,7 @@ ReportResult.ReportResultPass(driver, TestContext, "Login", "Dashboard loaded");
 ReportResult.ReportResultFail(driver, TestContext, "Login", "Error banner shown", exceptionText);
 ```
 
-Failed UI steps can capture a screenshot. The report embeds the image and also writes the file next to the per-test HTML.
+Failed UI steps capture a screenshot when the driver can take one. The report embeds the image and also writes the PNG next to the per-test HTML. If the screenshot cannot be taken, the row still records FAIL and notes that the screenshot is unavailable. The optional last argument is written into the HTML row. A FAIL step always fails the test, including when no report file is active.
 
 ### Element checks
 
@@ -250,6 +263,8 @@ element.ReportElementIsEnabled(driver, TestContext, testName, "Element is enable
 ### Assembly summary
 
 Each test writes its own result file named `{FullyQualifiedTestClassName}.{TestName}_{8-char id}.html`, so same-named methods in different classes and data-driven rows never share a file. After the run, assembly cleanup merges per-test HTML into `ResultTemplate.html` and writes `ResultTemplateFinal.html`. Those files land under `TestContext.TestRunDirectory` when the test host provides it (typically `TestResults`); otherwise they fall back to the test assembly directory.
+
+`CommonAction.GetResultSummaryHtml()` returns a one-line-per-test HTML summary suitable for email.
 
 ### Custom HTML
 
@@ -273,6 +288,7 @@ Give each process a unique `filePath` when reports can be generated at the same 
 | `driverPath` | Local driver folder, or remote hub URL when using a grid |
 | `remote` | `true` to run against the hub in `driverPath` with `RemoteWebDriver`, `false` to force local. Leave empty to auto-detect from an `http(s)://` `driverPath` |
 | `url` | Application under test |
+| `project` | Optional label written into the per-test report header |
 | `headless` | `true` for CI agents |
 | `killOrphanChromedrivers` | Default `false`. Set `true` only on an isolated agent if you still need assembly-level cleanup of every `chromedriver` process |
 | `useemail`, `mailto`, `mailfrom`, `smtphost`, `smtpport` | Optional result email |
@@ -286,6 +302,8 @@ MSTest parallelization in the sample file uses 4 workers at method scope. `Resul
 1. `AppContext.BaseDirectory`
 2. The executing assembly directory
 3. `Directory.GetCurrentDirectory()`
+
+The first successful load is cached for the life of the process. A missing file is not cached, so a later call can still find `appsettings.json`. File reload watching is off.
 
 ```json
 {
@@ -321,7 +339,7 @@ if (!result.IsMatching)
 }
 ```
 
-Also available: `GetExcelWorkbook`, `GetExcelCellData`, `SetExcelCellData`, `GetExcelRowCount`, `GetExcelColumnCount`.
+Also available: `GetExcelWorkbook`, `GetExcelCellData`, `SetExcelCellData`, `GetExcelRowCount`, `GetExcelColumnCount`. Dispose a workbook returned by `GetExcelWorkbook`. `CompareFiles` disposes the workbooks it opens. Empty sheets report 0 rows and 0 columns.
 
 ### Database
 
@@ -354,7 +372,9 @@ axe.AnalyzeWithConfigurator(builder => builder.Include(".modal"));
 ## Parallel runs
 
 - Per-test result path and fail flag live in `AsyncLocal`, so workers do not overwrite each other.
+- Each test writes a unique HTML file, so same-named methods and data-driven rows do not share a report.
 - HTML append locks one report file at a time, so different tests can write concurrently.
+- Merged summary HTML is appended to `ResultBodyAccumulator.txt`. Blocks that cannot be written to that file stay in memory and are still merged at assembly cleanup.
 - `ReportResult` and `ReportResultAPI` resolve the report from the active test context, then fall back to `Environment.GetEnvironmentVariable(TestContext.TestName)` for custom startup paths.
 
 Keep `killOrphanChromedrivers` off on shared machines. The default cleanup quits the driver that belongs to the current test.
@@ -365,14 +385,17 @@ Keep `killOrphanChromedrivers` off on shared machines. The default cleanup quits
 
 | Topic | Action |
 |-------|--------|
-| .NET | Consume 4.4.6 from a .NET 10+ test project. |
+| .NET | Consume 4.4.7 from a .NET 10+ test project. |
 | MSTest | Align `MSTest.TestFramework` and `MSTest.TestAdapter` to 4.5.3 or later. |
 | SqlClient | Review 8.0 connection defaults if you use `DbHelper` or open SQL connections yourself. |
 | ChromeDriver cleanup | Process-wide `chromedriver` kill stays off unless `killOrphanChromedrivers=true`. |
 | Report location | Publish `TestResults` (or your `ResultsDirectory`). Aggregate files follow `TestRunDirectory` when the host provides it. |
+| Result file names | Per-test HTML files are now `{FullyQualifiedTestClassName}.{TestName}_{8-char id}.html`. Prefer the files attached through `TestContext.AddResultFile` over `{TestName}.html`. |
+| Result email body | Use `CommonAction.GetResultSummaryHtml()`. The `resultbody` / `resultbodyfinal` environment variables are no longer written. |
+| Remote runs | Put the hub URL in `driverPath`. Leave `remote` empty to auto-detect, or set `remote=true` / `remote=false`. |
 | Headless CI | Prefer `headless=true` in run settings. |
 | `TestReportGenerator` | Call `GenerateTestReport(filePath, results)` with a unique path in parallel jobs. |
-| Public API | Existing entry points remain: `TestBaseClass`, `TestBaseAPI`, `CommonAction.setStartUpValues` / `setCleanUpValues`, `ReportResult`, `HtmlResult`, and parameterless `SetChromeOptions` / `SetEdgeOptions`. |
+| Public API | Existing entry points remain: `TestBaseClass`, `TestBaseAPI`, `CommonAction.setStartUpValues` / `setCleanUpValues`, `ReportResult`, `HtmlResult`, and parameterless `SetChromeOptions` / `SetEdgeOptions`. Added: `HtmlResult.TC_ResultCreation(..., exception)` and `CommonAction.GetResultSummaryHtml()`. |
 
 ---
 
@@ -404,7 +427,7 @@ MCP setup, tool list, and troubleshooting are in `MCPAgent/README.md` in that re
 
 ## Dependencies
 
-**STAF.UI.API 4.4.6** references:
+**STAF.UI.API 4.4.7** references:
 
 | Package | Version | Role |
 |---------|---------|------|

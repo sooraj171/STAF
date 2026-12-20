@@ -8,16 +8,33 @@ namespace SATF
 {
     public static class AppConfig
     {
-        // Built once per process. reloadOnChange is off so repeated callers (DbHelper, SendEmail) do not each
-        // leak a FileSystemWatcher.
-        private static readonly Lazy<IConfigurationRoot> CachedConfig = new Lazy<IConfigurationRoot>(BuildConfig);
+        // Built once after the file is found. reloadOnChange is off so repeated callers (DbHelper, SendEmail)
+        // do not each leak a FileSystemWatcher. A miss is not cached, so a later call can still find the file.
+        private static IConfigurationRoot _cachedConfig;
+        private static readonly object ConfigLock = new object();
 
         /// <summary>
         /// Loads appsettings.json from the first location that contains the file:
         /// AppContext.BaseDirectory, the executing assembly directory, then current working directory.
-        /// The configuration is read once and cached for the lifetime of the process; returns null when no file is found.
+        /// After a successful load the configuration is cached for the lifetime of the process; returns null when no file is found.
         /// </summary>
-        public static IConfigurationRoot GetConfig() => CachedConfig.Value;
+        public static IConfigurationRoot GetConfig()
+        {
+            var cached = _cachedConfig;
+            if (cached != null)
+                return cached;
+
+            lock (ConfigLock)
+            {
+                if (_cachedConfig != null)
+                    return _cachedConfig;
+
+                var built = BuildConfig();
+                if (built != null)
+                    _cachedConfig = built;
+                return built;
+            }
+        }
 
         private static IConfigurationRoot BuildConfig()
         {
